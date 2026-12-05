@@ -6,6 +6,30 @@ import sys
 if hasattr(sys.stdout, "reconfigure"):
     sys.stdout.reconfigure(encoding="utf-8")
 
+ALGO_INFO = {
+    "md5": ("MD5", "md5"),
+    "sha1": ("SHA-1", "sha1"),
+    "sha-1": ("SHA-1", "sha1"),
+    "sha256": ("SHA-256", "sha256"),
+    "sha-256": ("SHA-256", "sha256"),
+    "sha2": ("SHA-256", "sha256"),
+    "sha3": ("SHA3-256", "sha3_256"),
+    "sha3_256": ("SHA3-256", "sha3_256"),
+    "sha3-256": ("SHA3-256", "sha3_256"),
+}
+
+def compute_hash(algo_key, word):
+    """Computes the hex digest for a given algorithm key and plaintext word."""
+    if algo_key == "md5":
+        return hashlib.md5(word.encode()).hexdigest()
+    elif algo_key == "sha1":
+        return hashlib.sha1(word.encode()).hexdigest()
+    elif algo_key == "sha256":
+        return hashlib.sha256(word.encode()).hexdigest()
+    elif algo_key == "sha3_256":
+        return hashlib.sha3_256(word.encode()).hexdigest()
+    raise ValueError(f"Unsupported algorithm: {algo_key}")
+
 def clear_screen():
     print("\n" + "=" * 60 + "\n")
 
@@ -27,19 +51,30 @@ def print_wordlist(candidate_wordlist):
     print(", ".join(candidate_wordlist))
     print("-" * 35)
 
-def print_rainbow_table(precomputed_table):
-    """Displays the precomputed rainbow lookup table grouped by algorithm."""
+def print_rainbow_table(player_table):
+    """Displays the player-built rainbow lookup table grouped by algorithm."""
     print("\n" + "=" * 85)
-    print("  PRECOMPUTED RAINBOW LOOKUP TABLE (Grouped by Algorithm)")
+    print("  YOUR RAINBOW LOOKUP TABLE (Player-Built)")
     print("=" * 85)
+
+    total_entries = sum(len(entries) for entries in player_table.values())
+    if total_entries == 0:
+        print("  [Empty] You haven't added any hashes yet.")
+        print("  Use 'hash <algo> <word>' or 'build <algo>' to populate your table.")
+        print("=" * 85)
+        return
+
     print(f"{'ALGO':<12} | {'HASH VALUE':<64} | {'PLAINTEXT'}")
     print("-" * 85)
-    
-    for display_name, rows in precomputed_table:
-        for h_val, pwd in rows:
+
+    for display_name, entries in player_table.items():
+        if not entries:
+            continue
+        for h_val, pwd in entries.items():
             print(f"{display_name:<12} | {h_val:<64} | {pwd}")
         print("-" * 85)
-        
+
+    print(f"  Total entries in table: {total_entries}")
     print("=" * 85)
 
 def print_instructions():
@@ -47,23 +82,25 @@ def print_instructions():
     print("\n" + "=" * 85)
     print("  HOW TO PLAY")
     print("=" * 85)
-    print("  1. Inspect the STOLEN DATABASE LEAK above. Each user's password has been")
-    print("     hashed using MD5 (32 chars), SHA-1 (40 chars), or SHA-256 / SHA3-256 (64 chars).")
-    print("  2. Uncover each user's plaintext password using two methods:")
-    print("     * Rainbow Table Lookup: Match a user's hash in the STOLEN DATABASE LEAK")
-    print("       against the PRECOMPUTED RAINBOW LOOKUP TABLE above to find its plaintext.")
-    print("     * Active Hashing: Type 'hash <algo> <word>' (e.g., hash md5 password123)")
-    print("       to manually generate a hash and compare it against the database.")
-    print("  3. Watch for Equality Leaks! Because no salts were used, users with the")
+    print("  1. Inspect the STOLEN DATABASE LEAK above. Identify the hash algorithms")
+    print("     by length: MD5 (32 chars), SHA-1 (40 chars), SHA-256 / SHA3-256 (64 chars).")
+    print("  2. Build your own Rainbow Table from the candidate wordlist:")
+    print("     * Single entry: Type 'hash <algo> <word>' (e.g., hash md5 password123)")
+    print("       to hash a word and add it to your rainbow table.")
+    print("     * Batch build:  Type 'build <algo>' (e.g., build md5) to hash the entire")
+    print("       candidate wordlist for that algorithm and add it to your table.")
+    print("  3. View your table with 'table' and match hashes against the leaked database.")
+    print("  4. Watch for Equality Leaks! Because no salts were used, users with the")
     print("     same password and algorithm will have identical hashes.")
-    print("  4. Submit cracked passwords by typing 'username:password' (e.g., alice:password123).")
+    print("  5. Submit cracked passwords by typing 'username:password' (e.g., alice:password123).")
     print("     Compromise all 10 user accounts to complete the level!")
     print("\n[Available Commands]")
-    print("  * hash <algo> <word> -> Test a word (algos: md5, sha1, sha256, sha3_256)")
+    print("  * hash <algo> <word> -> Hash one word & save to your table (md5, sha1, sha256, sha3_256)")
+    print("  * build <algo>       -> Hash all candidate words for <algo> & save to your table")
+    print("  * table              -> View your current rainbow lookup table")
     print("  * username:password  -> Submit a crack attempt (e.g., alice:password123)")
     print("  * db                 -> Re-display the leaked database records")
     print("  * words              -> Re-display the candidate password wordlist")
-    print("  * table              -> Re-display the precomputed rainbow lookup table")
     print("  * help               -> Re-display these instructions")
     print("  * quit               -> Exit the game")
     print("=" * 85)
@@ -86,67 +123,47 @@ def print_answer_key(users, targets, db_data):
 def run_level_2():
     print("=" * 60)
     print("  MODULE 1: CRACK THE LEAK - LEVEL 2")
-    print("  Topic: Unsalted Fast Hashes & Grouped Rainbow Tables")
+    print("  Topic: Unsalted Fast Hashes & DIY Rainbow Tables")
     print("=" * 60)
     print("\nScenario: 'FastHash Inc' leaked a database of 10 user accounts.")
     print("Different hashing algorithms were used (MD5, SHA-1, SHA-256, SHA3-256)")
-    print("with no salts. You can use the grouped rainbow table or active hashing!")
-    
+    print("with no salts. Build your own rainbow table to crack the leak!")
+
     # 10 Passwords (with intentional duplicates for equality leaks)
     passwords = [
-        "password123", "admin123", "letmein", "sunshine", "iloveyou", 
+        "password123", "admin123", "letmein", "sunshine", "iloveyou",
         "secret", "password123", "dragon", "football", "letmein"
     ]
-    
+
     users = ["alice", "bob", "charlie", "diana", "evan", "frank", "grace", "hank", "irene", "jack"]
     algorithms = ["md5", "sha1", "sha256", "sha3_256"]
-    
+
     # Randomize password and algorithm assignments
     shuffled_passwords = passwords.copy()
     random.shuffle(shuffled_passwords)
-    
+
     db_data = {}
     targets = {}
-    
+
     for i, user in enumerate(users):
         pwd = shuffled_passwords[i]
         algo = random.choice(algorithms)
-        
-        if algo == "md5":
-            h = hashlib.md5(pwd.encode()).hexdigest()
-        elif algo == "sha1":
-            h = hashlib.sha1(pwd.encode()).hexdigest()
-        elif algo == "sha256":
-            h = hashlib.sha256(pwd.encode()).hexdigest()
-        elif algo == "sha3_256":
-            h = hashlib.sha3_256(pwd.encode()).hexdigest()
-            
+        h = compute_hash(algo, pwd)
         db_data[user] = {"hash": h, "algo": algo}
         targets[user] = pwd
 
     candidate_wordlist = [
-        "password123", "admin123", "letmein", "sunshine", "iloveyou", 
+        "password123", "admin123", "letmein", "sunshine", "iloveyou",
         "secret", "monkey", "dragon", "football", "baseball", "123456"
     ]
 
-    # Precompute rainbow table order once so it stays consistent during the session
-    algo_groups = [("MD5", "md5"), ("SHA-1", "sha1"), ("SHA-256", "sha256"), ("SHA3-256", "sha3_256")]
-    precomputed_table = []
-    for display_name, algo_key in algo_groups:
-        group_words = candidate_wordlist.copy()
-        random.shuffle(group_words)
-        rows = []
-        for pwd in group_words:
-            if algo_key == "md5":
-                h_val = hashlib.md5(pwd.encode()).hexdigest()
-            elif algo_key == "sha1":
-                h_val = hashlib.sha1(pwd.encode()).hexdigest()
-            elif algo_key == "sha256":
-                h_val = hashlib.sha256(pwd.encode()).hexdigest()
-            elif algo_key == "sha3_256":
-                h_val = hashlib.sha3_256(pwd.encode()).hexdigest()
-            rows.append((h_val, pwd))
-        precomputed_table.append((display_name, rows))
+    # Player-built rainbow table (starts empty)
+    player_table = {
+        "MD5": {},
+        "SHA-1": {},
+        "SHA-256": {},
+        "SHA3-256": {},
+    }
 
     # Save detailed answer key with copy-paste strings to local file for the instructor
     try:
@@ -162,22 +179,21 @@ def run_level_2():
                 f.write(f"{u}:{targets[u]}\n")
     except Exception as e:
         print(f"[!] Note: Could not save local answer key ({e})")
-    
+
     recovered = {}
 
-    # Automatically display the database, wordlist, rainbow table, and instructions
+    # Display the database, wordlist, and instructions (table starts empty)
     print_database(db_data, recovered)
     print_wordlist(candidate_wordlist)
-    print_rainbow_table(precomputed_table)
     print_instructions()
-    
+
     while len(recovered) < len(targets):
         user_input = input("\n[FastHash_DB] > ").strip()
         lower_input = user_input.lower()
-        
+
         if lower_input == 'quit':
             sys.exit(0)
-            
+
         elif lower_input in ['db', 'leak', 'database']:
             print_database(db_data, recovered)
             continue
@@ -185,9 +201,9 @@ def run_level_2():
         elif lower_input == 'words':
             print_wordlist(candidate_wordlist)
             continue
-            
+
         elif lower_input == 'table':
-            print_rainbow_table(precomputed_table)
+            print_rainbow_table(player_table)
             continue
 
         elif lower_input == 'help':
@@ -207,74 +223,87 @@ def run_level_2():
                     recovered[u] = targets[u]
                     print(f"[+] Compromised {u} ({u}:{targets[u]} - {db_data[u]['algo'].upper()})")
             continue
-            
-        # Allow students to generate hashes manually to test guesses
+
+        # Batch-build a section of the rainbow table for a specific algorithm
+        elif lower_input.startswith("build "):
+            parts = user_input.split()
+            if len(parts) == 2:
+                algo_input = parts[1].lower()
+                if algo_input not in ALGO_INFO:
+                    print("[X] Unknown algorithm. Choose from: md5, sha1, sha256, sha3_256")
+                    continue
+
+                display_name, algo_key = ALGO_INFO[algo_input]
+                added = 0
+                for word in candidate_wordlist:
+                    h_val = compute_hash(algo_key, word)
+                    if h_val not in player_table[display_name]:
+                        player_table[display_name][h_val] = word
+                        added += 1
+
+                print(f"[+] Added {added} new {display_name} entries to your rainbow table.")
+                print("    Type 'table' to view your rainbow table.")
+            else:
+                print("[X] Invalid format. Use: build <algo> (e.g., build md5)")
+            continue
+
+        # Hash a single word and add it to the player's rainbow table
         elif lower_input.startswith("hash "):
             parts = user_input.split()
             if len(parts) >= 3:
-                algo_choice = parts[1].lower()
+                algo_input = parts[1].lower()
                 word_choice = " ".join(parts[2:])
-                
-                try:
-                    if algo_choice == "md5":
-                        res = hashlib.md5(word_choice.encode()).hexdigest()
-                    elif algo_choice in ["sha1", "sha-1"]:
-                        res = hashlib.sha1(word_choice.encode()).hexdigest()
-                    elif algo_choice in ["sha256", "sha-256", "sha2"]:
-                        res = hashlib.sha256(word_choice.encode()).hexdigest()
-                    elif algo_choice in ["sha3", "sha3_256", "sha3-256"]:
-                        res = hashlib.sha3_256(word_choice.encode()).hexdigest()
-                    else:
-                        print("[X] Unknown algorithm. Choose from: md5, sha1, sha256, sha3_256")
-                        continue
-                    
-                    print(f"[*] [{algo_choice.upper()}] Hash of '{word_choice}':\n    {res}")
-                except Exception as e:
-                    print(f"[X] Error generating hash: {e}")
+
+                if algo_input not in ALGO_INFO:
+                    print("[X] Unknown algorithm. Choose from: md5, sha1, sha256, sha3_256")
+                    continue
+
+                display_name, algo_key = ALGO_INFO[algo_input]
+                res = compute_hash(algo_key, word_choice)
+                player_table[display_name][res] = word_choice
+
+                print(f"[*] [{display_name}] Hash of '{word_choice}':\n    {res}")
+                print(f"    (Saved to your {display_name} rainbow table)")
             else:
                 print("[X] Invalid format. Use: hash <algo> <word> (e.g., hash md5 password123)")
             continue
-            
+
         # Allow format: username:password
         elif ":" in user_input:
             parts = user_input.split(":", 1)
             target_user = parts[0].strip().lower()
             pass_input = parts[1].strip()
-            
+
             if target_user not in targets:
                 print("[X] Unknown username.")
                 continue
             if target_user in recovered:
                 print(f"[!] You already recovered {target_user}'s password!")
                 continue
-                
+
             # Test guess against the user's specific algorithm
             user_algo = db_data[target_user]["algo"]
-            if user_algo == "md5":
-                hashed_guess = hashlib.md5(pass_input.encode()).hexdigest()
-            elif user_algo == "sha1":
-                hashed_guess = hashlib.sha1(pass_input.encode()).hexdigest()
-            elif user_algo == "sha256":
-                hashed_guess = hashlib.sha256(pass_input.encode()).hexdigest()
-            elif user_algo == "sha3_256":
-                hashed_guess = hashlib.sha3_256(pass_input.encode()).hexdigest()
-                
+            hashed_guess = compute_hash(user_algo, pass_input)
+
             if hashed_guess == db_data[target_user]["hash"]:
                 print(f"[+] SUCCESS! Cracked {target_user}'s password: '{pass_input}' (Algorithm was {user_algo.upper()})")
                 recovered[target_user] = pass_input
                 print(f"    Progress: {len(recovered)}/{len(targets)} accounts recovered.")
-                
+
                 # Check for shared equality leaks
-                matching_users = [u for u, data in db_data.items() if data["hash"] == db_data[target_user]["hash"] and u not in recovered]
+                matching_users = [
+                    u for u, data in db_data.items()
+                    if data["hash"] == db_data[target_user]["hash"] and u not in recovered
+                ]
                 if matching_users:
                     print(f"[!] Equality Leak Detected! User(s) {matching_users} share this exact same hash/password combination!")
             else:
                 print(f"[X] Incorrect password for {target_user}. Hash mismatch.")
         else:
-            print("[X] Invalid command. Type 'help', 'db', 'words', 'table', use 'hash <algo> <word>', or submit as 'username:password'.")
-            
+            print("[X] Invalid command. Type 'help', 'db', 'words', 'table', 'build <algo>', 'hash <algo> <word>', or 'username:password'.")
+
     print("\n" + "=" * 60)
-    print("[+] LEVEL 2 COMPLETE! You successfully recovered all 10 passwords using rainbow tables or active hashing.")
+    print("[+] LEVEL 2 COMPLETE! You built your own rainbow table and recovered all 10 passwords.")
     print("=" * 60 + "\n")
 
 if __name__ == "__main__":

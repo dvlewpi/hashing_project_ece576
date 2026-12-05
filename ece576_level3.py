@@ -9,6 +9,30 @@ if hasattr(sys.stdout, "reconfigure"):
 def clear_screen():
     print("\n" + "=" * 60 + "\n")
 
+def print_salt_briefing():
+    """Explains what the stolen credentials are, what a salt is, and why it is used."""
+    print("\n" + "=" * 95)
+    print("  CONCEPT BRIEFING: STOLEN CREDENTIALS & PASSWORD SALTS")
+    print("=" * 95)
+    print("  WHAT ARE THE STOLEN CREDENTIALS?")
+    print("  In this breach, attackers stole SecureHash Ltd's user database table. Each leaked")
+    print("  record contains a user's USERNAME, the HASH ALGORITHM used, a unique SALT, and the")
+    print("  resulting SALTED HASH (never the plaintext password itself).")
+    print("")
+    print("  WHAT IS A SALT?")
+    print("  A salt is a random string of characters (here, 4 hex characters like 'a1b2') generated")
+    print("  uniquely for each user. Before hashing, the system prepends the salt to the user's")
+    print("  password:  HASH(salt + password).  The salt is NOT a secret—it is stored in plaintext")
+    print("  right next to the hash so the server can verify future logins.")
+    print("")
+    print("  WHY ARE SALTS USED?")
+    print("  1. Defeats Rainbow Tables: Precomputed tables only store hashes of unsalted passwords.")
+    print("     Adding a unique salt changes the output completely, forcing an attacker to crack")
+    print("     every user one by one instead of looking them all up at once.")
+    print("  2. Prevents Equality Leaks: Even if two users choose the exact same password (like")
+    print("     Alice & Grace), their different salts produce completely different hashes.")
+    print("=" * 95)
+
 def print_database(db_data, recovered):
     """Displays the leaked database records with salts and hints."""
     print("\n" + "=" * 95)
@@ -76,6 +100,7 @@ def print_instructions():
     print("\n[Available Commands]")
     print("  * hash <algo> <salt> <word> -> Test a salted word (e.g., hash sha256 a1b2 password123)")
     print("  * username:password         -> Submit a crack attempt (e.g., alice:password123)")
+    print("  * info / salt               -> Re-display what a salt is and why it is used")
     print("  * db                        -> Re-display the leaked database table")
     print("  * words                     -> Re-display the candidate password wordlist")
     print("  * table                     -> Re-display the unsalted rainbow table")
@@ -113,7 +138,7 @@ def run_level_3():
         ("charlie", "letmein", "Doorway / Access phrase"),
         ("diana", "sunshine", "Weather / Sky phenomenon"),
         ("evan", "iloveyou", "Three-word phrase (no spaces)"),
-        ("frank", "admin123", "Default IT credentials (MD5)"),          # MD5 (Identical pwd & algo to Bob, different salt!)
+        ("frank", "admin123", "Default IT credentials (MD5)"),        # MD5 (Identical pwd & algo to Bob, different salt!)
         ("grace", "password123", "Classic lazy password (SHA-256)"),  # SHA-256 (Identical pwd & algo to Alice, different salt!)
         ("hank", "dragon", "Real or mythical creature"),
         ("irene", "football", "Popular stadium sport"),
@@ -178,7 +203,8 @@ def run_level_3():
     recovered = {}
     target_goal = 5
 
-    # Automatically display rainbow table, database, candidate wordlist, and instructions
+    # Automatically display briefing, rainbow table, database, candidate wordlist, and instructions
+    print_salt_briefing()
     print_rainbow_table()
     print_database(db_data, recovered)
     print_wordlist(candidate_wordlist)
@@ -190,6 +216,10 @@ def run_level_3():
         
         if lower_input == 'quit':
             sys.exit(0)
+
+        elif lower_input in ['info', 'salt', 'briefing']:
+            print_salt_briefing()
+            continue
             
         elif lower_input in ['db', 'leak', 'database']:
             print_database(db_data, recovered)
@@ -282,7 +312,7 @@ def run_level_3():
             else:
                 print(f"[X] Incorrect password for {target_user}. Use 'hash {user_algo} {user_salt} <word>' to test candidates first!")
         else:
-            print("[X] Invalid command. Type 'help', 'db', 'words', 'table', use 'hash <algo> <salt> <word>', or submit as 'username:password'.")
+            print("[X] Invalid command. Type 'help', 'info', 'db', 'words', 'table', use 'hash <algo> <salt> <word>', or submit as 'username:password'.")
             
     print("\n" + "=" * 60)
     print("[+] LEVEL 3 COMPLETE! You successfully bypassed the salts and recovered 5 accounts.")
@@ -291,3 +321,4 @@ def run_level_3():
 if __name__ == "__main__":
     clear_screen()
     run_level_3()
+

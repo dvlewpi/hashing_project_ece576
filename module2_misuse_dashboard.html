@@ -1,0 +1,486 @@
+<!DOCTYPE html>
+<html lang="en" class="dark">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Module 2: Password-Hashing Misuse</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script>
+        tailwind.config = {
+            darkMode: 'class',
+            theme: { extend: {
+                colors: { cyber: { bg:'#090d16', card:'#111827', border:'#1f2937', cyan:'#06b6d4', green:'#10b981',
+                                   yellow:'#f59e0b', red:'#ef4444', text:'#e2e8f0', muted:'#94a3b8' } },
+                fontFamily: { mono: ['JetBrains Mono','Fira Code','Courier New','monospace'] } } }
+        }
+    </script>
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    <link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500;700&family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+    <style>
+        body { font-family: 'Inter', sans-serif; background-color: #090d16; color: #e2e8f0; }
+        .font-mono { font-family: 'JetBrains Mono', monospace; }
+        ::-webkit-scrollbar { width: 8px; height: 8px; }
+        ::-webkit-scrollbar-track { background: #0b1120; }
+        ::-webkit-scrollbar-thumb { background: #1e293b; border-radius: 4px; }
+        .glow-cyan { text-shadow: 0 0 10px rgba(6,182,212,.5); }
+        .opt { transition: all .15s; }
+        .opt:hover:not(:disabled) { border-color:#06b6d4; }
+        .opt.right { border-color:#10b981; background:rgba(16,185,129,.12); }
+        .opt.wrong { border-color:#ef4444; background:rgba(239,68,68,.10); }
+    </style>
+</head>
+<body class="min-h-screen flex flex-col bg-cyber-bg text-cyber-text">
+
+<header class="border-b border-cyber-border bg-cyber-card/80 backdrop-blur sticky top-0 z-50">
+    <div class="max-w-7xl mx-auto px-4 py-3 flex flex-col md:flex-row items-center justify-between gap-4">
+        <div class="flex items-center space-x-3">
+            <div class="p-2 bg-cyan-950 border border-cyber-cyan rounded-lg text-cyber-cyan glow-cyan">
+                <i class="fa-solid fa-magnifying-glass-chart text-xl"></i>
+            </div>
+            <div>
+                <h1 class="font-mono font-bold text-lg tracking-wider text-white">SEC-OPS // <span class="text-cyber-cyan">MISUSE DIAGNOSIS</span></h1>
+                <p class="text-xs text-cyber-muted">Module 2: Find the flaw, name the broken property, write the fix</p>
+            </div>
+        </div>
+        <div id="case-tabs" class="flex flex-wrap items-center bg-cyber-bg p-1.5 rounded-xl border border-cyber-border gap-1"></div>
+        <div class="flex items-center gap-2">
+            <span class="px-3 py-1.5 bg-slate-800 border border-cyber-border rounded-lg text-xs font-mono">SCORE <span id="score" class="text-cyber-green font-bold">0</span>/50</span>
+            <button onclick="toggleDebug()" class="px-3 py-1.5 bg-slate-800 hover:bg-slate-700 border border-cyber-border text-cyber-yellow rounded-lg text-xs font-mono flex items-center space-x-2">
+                <i class="fa-solid fa-bug"></i><span>Instructor Panel</span>
+            </button>
+        </div>
+    </div>
+</header>
+
+<main class="max-w-7xl mx-auto w-full flex-grow p-4 grid grid-cols-1 lg:grid-cols-3 gap-6 my-2">
+
+    <!-- Left: case + how-to + glossary -->
+    <div class="lg:col-span-1 flex flex-col space-y-6">
+        <div class="bg-cyber-card border border-cyber-border rounded-xl p-5 shadow-xl">
+            <div class="flex items-center space-x-2 text-cyber-cyan mb-1">
+                <i class="fa-solid fa-triangle-exclamation"></i>
+                <h2 class="font-mono font-bold text-sm tracking-wide uppercase" id="case-title"></h2>
+            </div>
+            <p class="text-[11px] font-mono text-cyber-muted mb-3" id="case-kind"></p>
+            <div id="case-story" class="text-xs text-slate-300 leading-relaxed space-y-2"></div>
+        </div>
+
+        <div class="bg-cyber-card border border-cyber-border rounded-xl p-5 shadow-xl">
+            <h3 class="font-mono font-bold text-xs uppercase tracking-wide text-white mb-3"><i class="fa-solid fa-list-check text-cyber-cyan mr-2"></i>How it works</h3>
+            <ol class="text-xs text-cyber-muted space-y-1.5 list-decimal list-inside">
+                <li><b class="text-slate-200">Flaw</b>: pick what actually went wrong.</li>
+                <li><b class="text-slate-200">Property</b>: pick the Module 1 property it broke.</li>
+                <li><b class="text-slate-200">Fix</b>: pick the change that fixes it.</li>
+                <li><b class="text-slate-200">Explain</b>: write the fix in one sentence.</li>
+            </ol>
+            <p class="text-[11px] text-cyber-muted mt-3">3 points per pick on the first try, +1 for a written fix that names the key idea. Each hint costs 1 point. Run the <b class="text-cyber-yellow">live demo</b> for free.</p>
+        </div>
+
+        <div class="bg-cyber-card border border-cyber-border rounded-xl p-5 shadow-xl">
+            <h3 class="font-mono font-bold text-xs uppercase tracking-wide text-white mb-3"><i class="fa-solid fa-book text-cyber-cyan mr-2"></i>Glossary</h3>
+            <div id="glossary" class="space-y-1"></div>
+        </div>
+    </div>
+
+    <!-- Right: evidence + questions -->
+    <div class="lg:col-span-2 flex flex-col space-y-6">
+        <div class="bg-cyber-card border border-cyber-border rounded-xl shadow-xl overflow-hidden">
+            <div class="flex items-center justify-between px-4 py-2 border-b border-cyber-border bg-slate-900/60">
+                <span class="font-mono text-xs text-cyber-muted"><i class="fa-solid fa-file-code mr-2"></i>EVIDENCE</span>
+                <div class="flex gap-2">
+                    <button onclick="showHint()" class="px-3 py-1 rounded-lg text-[11px] font-mono bg-slate-800 hover:bg-slate-700 border border-cyber-border text-cyber-yellow"><i class="fa-solid fa-lightbulb mr-1"></i>Hint (-1)</button>
+                    <button onclick="runDemo()" class="px-3 py-1 rounded-lg text-[11px] font-mono bg-cyan-900/60 hover:bg-cyan-800 border border-cyber-cyan text-cyan-200"><i class="fa-solid fa-play mr-1"></i>Live demo</button>
+                </div>
+            </div>
+            <div id="case-table" class="px-4 pt-3"></div>
+            <pre id="case-code" class="font-mono text-[12px] leading-relaxed p-4 overflow-x-auto text-emerald-300"></pre>
+            <div id="hint-box" class="hidden mx-4 mb-3 p-3 rounded-lg border border-amber-700 bg-amber-950/40 text-xs text-amber-200"></div>
+            <pre id="demo-box" class="hidden font-mono text-[11.5px] leading-relaxed mx-4 mb-4 p-3 rounded-lg border border-cyan-800 bg-slate-950 text-slate-300 overflow-x-auto whitespace-pre-wrap"></pre>
+        </div>
+
+        <div id="questions" class="space-y-4"></div>
+    </div>
+</main>
+
+<!-- Instructor drawer -->
+<div id="debug" class="hidden fixed bottom-4 right-4 w-[420px] max-h-[70vh] overflow-y-auto bg-slate-900 border border-cyber-yellow rounded-xl p-4 shadow-2xl z-50">
+    <div class="flex justify-between items-center mb-2">
+        <span class="font-mono text-xs text-cyber-yellow font-bold"><i class="fa-solid fa-bug mr-1"></i>INSTRUCTOR ANSWER KEY (this session)</span>
+        <button onclick="toggleDebug()" class="text-cyber-muted hover:text-white"><i class="fa-solid fa-xmark"></i></button>
+    </div>
+    <div id="debug-body" class="text-[11px] font-mono text-slate-300 space-y-2"></div>
+    <button onclick="autoSolve()" class="mt-3 w-full py-2 bg-amber-600 hover:bg-amber-500 text-slate-950 font-mono text-xs font-bold rounded-lg">Auto-Solve Current Case</button>
+</div>
+
+<!-- Completion modal -->
+<div id="done" class="hidden fixed inset-0 bg-black/70 z-50 flex items-center justify-center p-4">
+    <div class="bg-cyber-card border border-cyber-green rounded-2xl p-6 max-w-xl w-full shadow-2xl">
+        <h2 class="font-mono font-bold text-cyber-green text-lg mb-2"><i class="fa-solid fa-trophy mr-2"></i>MODULE 2 COMPLETE</h2>
+        <p class="text-sm text-slate-300 mb-4">Final score: <b id="final-score"></b> / 50. Each misuse broke a different Module 1 property:</p>
+        <div id="summary" class="space-y-1 text-xs font-mono"></div>
+        <button onclick="document.getElementById('done').classList.add('hidden')" class="mt-5 w-full py-2.5 bg-emerald-600 hover:bg-emerald-500 text-white font-mono text-xs font-bold rounded-xl">Close</button>
+    </div>
+</div>
+
+<script>
+// ---------------------------------------------------------------- helpers
+const enc = new TextEncoder();
+const hex = buf => [...new Uint8Array(buf)].map(b => b.toString(16).padStart(2,'0')).join('');
+const sha256 = async s => hex(await crypto.subtle.digest('SHA-256', typeof s === 'string' ? enc.encode(s) : s));
+const randHex = n => [...crypto.getRandomValues(new Uint8Array(Math.ceil(n/2)))].map(b=>b.toString(16).padStart(2,'0')).join('').slice(0,n);
+const randDigits = n => Array.from({length:n}, () => Math.floor(Math.random()*10)).join('');
+const pick = a => a[Math.floor(Math.random()*a.length)];
+const shuffle = a => { a = a.slice(); for (let i=a.length-1;i>0;i--){const j=Math.floor(Math.random()*(i+1));[a[i],a[j]]=[a[j],a[i]];} return a; };
+const esc = s => s.replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;');
+async function hmacHex(key, msg) {
+    const k = await crypto.subtle.importKey('raw', enc.encode(key), {name:'HMAC', hash:'SHA-256'}, false, ['sign']);
+    return hex(await crypto.subtle.sign('HMAC', k, enc.encode(msg)));
+}
+async function pbkdf2(pw, salt, iters) {
+    const k = await crypto.subtle.importKey('raw', enc.encode(pw), 'PBKDF2', false, ['deriveBits']);
+    return crypto.subtle.deriveBits({name:'PBKDF2', hash:'SHA-256', salt, iterations: iters}, k, 256);
+}
+
+// ---------------------------------------------------------------- shared content
+const GLOSSARY = {
+    'hash': 'A one-way function: easy to compute hash(password), infeasible to reverse. The same input always gives the same output.',
+    'salt': 'A random value generated PER USER and stored next to that user\'s hash. The server computes hash(salt + password). Salts are not secret. They make each user\'s hash unique, so identical passwords don\'t match and one precomputed table can\'t cover everyone.',
+    'pepper': 'A secret value mixed into every password hash (often via HMAC). Unlike a salt it must stay SECRET and be stored outside the database (app secret, key vault, HSM).',
+    'work factor': 'A tunable cost (iterations, rounds, memory) that makes each hash slow on purpose. Slow for one login is fine; slow for billions of guesses is expensive.',
+    'KDF': 'Key Derivation Function. Password KDFs (bcrypt, scrypt, Argon2id, PBKDF2) are built to be slow and/or memory-hard, unlike MD5/SHA-1/SHA-256.',
+    'leak': 'The "stolen credentials" from Module 1: a copy of the user table (usernames, stored hashes, salts) the attacker walked away with. Assume everything in the database is public after a breach.',
+    'constant-time compare': 'A comparison that treats both values as exact byte strings and takes the same time wherever they differ (hmac.compare_digest, PHP hash_equals / password_verify).'
+};
+const PROPERTIES = [
+    'Whole-input binding: the hash must depend on EVERY byte of the password',
+    'Exact comparison: login succeeds only if the stored hash matches byte-for-byte',
+    'Per-user uniqueness: each user needs their OWN salt so equal passwords look different',
+    'Cost / slowness: hashing must be deliberately expensive to slow down guessing',
+    'Secrecy of the extra secret: a pepper only helps if the attacker doesn\'t have it'
+];
+
+// ---------------------------------------------------------------- cases (randomized per session)
+function buildCases() {
+    const unameLen = pick([53,56,60,64]);
+    const username = ('svc-' + 'x'.repeat(200)).slice(0, unameLen - 13) + '@corp.example';
+    const userId = 'u-00000000000000000';
+    const magicStored = '0e' + randDigits(30), magicComputed = '0e' + randDigits(30);
+    const siteSalt = randHex(8);
+    const scUsers = [['ana','summer2024'],['ben','dragon'],['cho','summer2024'],['dev','qwerty'],['eli','dragon'],['fay','summer2024']];
+    const iters = pick([1,10,100,1000]);
+    const pepper = randHex(32);
+
+    return [
+    {
+        key:'A', title:'Case A - The Password That Didn\'t Matter', kind:'Incident summary + code',
+        story:['An identity provider cached successful logins so repeat sign-ins were faster.',
+               'The cache key was built by bcrypt-ing user_id + username + password together.',
+               'Later, someone logged in with the WRONG password and was let in from the cache.',
+               '<span class="text-cyber-muted">(Modeled on Okta\'s real October 2024 advisory.)</span>'],
+        code:`def cache_key(user_id, username, password):
+    material = user_id + username + password      # concatenate everything
+    return bcrypt.hashpw(material.encode(), CACHE_SALT)
+
+# user_id  = '${userId}'  (${userId.length} bytes)
+# username = '${username}'  (${username.length} bytes)`,
+        flawQ:'What actually went wrong?',
+        flaw:[['bcrypt only reads the first 72 bytes; the long prefix pushed the password past that limit, so it was ignored',1],
+              ['bcrypt has a collision attack, so two different inputs produce the same output',0],
+              ['The cache salt was too short, so the key could be brute-forced',0],
+              ['Caching logins is always insecure; the hash function choice is irrelevant',0]],
+        prop:0,
+        fix:[['Never put long or attacker-influenced data in front of the password in bcrypt input. Hash only the password (or pre-hash everything to a fixed size with SHA-256/HMAC first), and reject >72-byte inputs instead of silently truncating',1],
+             ['Switch the cache key to MD5 so there is no length limit',0],
+             ['Increase bcrypt\'s cost factor from 10 to 14',0],
+             ['Limit usernames to 72 characters',0]],
+        keywords:[['72','truncat','length','long'],['only the password','pre-hash','prehash','hmac','sha-256','sha256','reject','limit','argon2','fixed']],
+        hints:['Count the bytes in user_id + username before the password even starts.',
+               'Look up bcrypt\'s maximum input length. What happens to byte 73 and beyond?'],
+        takeaway:'A password hash is only useful if every byte of the password affects it. bcrypt silently drops input past 72 bytes, so the password was never checked.',
+        demo: async () => {
+            const prefix = userId + username, left = Math.max(0, 72 - enc.encode(prefix).length);
+            let out = `Prefix (user_id + username) is ${enc.encode(prefix).length} bytes. bcrypt reads 72.\nBytes left for the password: ${left}\n\n`;
+            for (const pw of ['CorrectHorse!42','totally-wrong','x']) {
+                const key = (await sha256(enc.encode(prefix + pw).slice(0,72))).slice(0,32);
+                out += `password = ${pw.padEnd(16)} -> cache key ${key}\n`;
+            }
+            return out + `\nEvery password gives the SAME key.\n(Models bcrypt's 72-byte cutoff; not real bcrypt.)`;
+        }
+    },
+    {
+        key:'B', title:'Case B - Two Different Hashes, One "Match"', kind:'Code snippet (PHP)',
+        story:['A legacy PHP app stores MD5 password hashes. A tester typed a wrong password for one account and was logged in.',
+               'The values from the log are shown in the evidence.'],
+        code:`$stored   = $row['pw_hash'];          // from the database
+$computed = md5($_POST['password']);
+if ($computed == $stored) {           // <-- login check
+    login_ok();
+}
+
+// log: stored   = ${magicStored}
+//      computed = ${magicComputed}`,
+        flawQ:'Why did the wrong password log in?',
+        flaw:[['PHP\'s loose == reads both strings as numbers in scientific notation (0 x 10^N = 0), so 0 == 0 is true even though the hashes differ',1],
+              ['MD5 produced a real collision, so both passwords have the same hash',0],
+              ['The stored hash was truncated when saved to the database',0],
+              ['The tester\'s browser reused an old session cookie',0]],
+        prop:1,
+        fix:[['Use password_hash()/password_verify() (or at least hash_equals() / ===) so hashes are compared as exact strings, and migrate off unsalted MD5',1],
+             ['Cast both values to int before comparing',0],
+             ['Switch from MD5 to SHA-1 so the digest is longer',0],
+             ['Strip the leading "0e" from both values before comparing',0]],
+        keywords:[['===','hash_equals','password_verify','strict','exact','compare_digest','constant']],
+        hints:['Both values start with 0e and are followed only by digits. What does "1e5" mean as a number?',
+               'PHP\'s == converts numeric-looking strings before comparing. What is 0 x 10^anything?'],
+        takeaway:'A hash check must be an exact byte comparison. Loose type juggling turned "are these the same 32 characters?" into "are these both zero?".',
+        demo: async () => `stored   = ${magicStored}\ncomputed = ${magicComputed}\n\nExact string compare (===, hash_equals) : ${magicStored === magicComputed}\nPHP-style loose compare (==)            : ${Number(magicStored) === Number(magicComputed)}\n...because Number("${magicStored.slice(0,6)}...") = ${Number(magicStored)} and Number("${magicComputed.slice(0,6)}...") = ${Number(magicComputed)}\n\n(Illustrative digests, not real password hashes.)`
+    },
+    {
+        key:'C', title:'Case C - Everyone Gets the Same Salt', kind:'Leaked table + code',
+        story:['After reading about salts, a startup added one to its password table.',
+               'Here is a slice of the leaked table. Look closely before answering.'],
+        table: async () => Promise.all(scUsers.map(async ([u,p]) => [u, siteSalt, await sha256(siteSalt + p)])),
+        code:`SALT = '${siteSalt}'                 # set once in config.py
+def store(user, pw):
+    db[user] = (SALT, sha256(SALT + pw))`,
+        flawQ:'What is wrong with this salting scheme?',
+        flaw:[['One salt is reused for every user, so equal passwords still give equal hashes and a single table built with that salt covers the whole database',1],
+              ['The salt is stored in plaintext; salts must be encrypted',0],
+              ['8 hex characters is too short; salts need 64 characters to work at all',0],
+              ['The salt should be appended, not prepended, to the password',0]],
+        prop:2,
+        fix:[['Generate a fresh random salt (16+ bytes from a CSPRNG) for EACH user at registration and on each password change, stored with that user\'s hash, ideally via a password KDF that does this automatically',1],
+             ['Rotate the site-wide salt once a year',0],
+             ['Keep the single salt but move it out of the database',0],
+             ['Use the username as the salt',0]],
+        keywords:[['per-user','per user','each user','unique','every user','random']],
+        hints:['Look down the hash column. Do any rows repeat?',
+               'In Module 1 Level 3, what made Alice\'s and Grace\'s hashes different even with the same password?'],
+        takeaway:'A salt\'s job is to be different per user. One shared salt brings back the equality leak from Level 2, and the attacker only does the work once.',
+        demo: async () => {
+            const groups = {};
+            for (const [u,p] of scUsers) { const h = await sha256(siteSalt + p); (groups[h] ||= []).push(u); }
+            let out = 'Users grouped by identical stored hash:\n';
+            for (const [h,us] of Object.entries(groups)) out += `  ${h.slice(0,20)}...  ${us.join(', ')}${us.length>1?'  <-- equality leak':''}\n`;
+            out += '\nSame passwords with a random salt per user:\n';
+            for (const [u,p] of scUsers) { const s = randHex(16); out += `  ${u.padEnd(4)} salt=${s}  hash=${(await sha256(s+p)).slice(0,20)}...\n`; }
+            return out + '(Every row differs, even where the passwords are the same.)';
+        }
+    },
+    {
+        key:'D', title:'Case D - A Password KDF With No Brakes', kind:'Code snippet (two services)',
+        story:['Two internal services were audited. Both use "real" crypto functions and per-user salts.',
+               'The auditor still flagged both. Compare them.'],
+        code:`# Service 1
+h = hashlib.pbkdf2_hmac('sha256', pw, salt, ${iters})
+
+# Service 2
+h = hashlib.sha256(salt + pw).digest()`,
+        flawQ:'What do both services have in common?',
+        flaw:[['Each guess costs almost nothing to compute: PBKDF2 with a tiny iteration count and a single fast SHA-256 both let an attacker test huge numbers of guesses per second',1],
+              ['SHA-256 has been broken, so neither service is collision-resistant',0],
+              ['They both forgot to salt the password',0],
+              ['PBKDF2 and SHA-256 are reversible, so the hashes can be decrypted',0]],
+        prop:3,
+        fix:[['Use a slow, memory-hard password KDF (Argon2id preferred; or scrypt/bcrypt), or PBKDF2-HMAC-SHA256 at a current recommended count (OWASP: 600,000), and store the parameters so they can be raised later',1],
+             ['Hash the password twice with SHA-256',0],
+             ['Switch SHA-256 to SHA-512 because it has a longer output',0],
+             ['Keep the settings but require longer passwords instead',0]],
+        keywords:[['argon2','scrypt','bcrypt','iteration','work factor','cost','slow','600']],
+        hints:['Run the live demo and compare the guesses-per-second numbers.',
+               'Module 1 ended with "slow / memory-hard" hashing. Which of these is slow?'],
+        takeaway:'Salts stop precomputation, but only cost stops guessing. Without a real work factor, every guess is cheap no matter how good the hash function is.',
+        demo: async () => {
+            const salt = crypto.getRandomValues(new Uint8Array(16));
+            const rate = async (fn, budget) => { let n=0; const t0=performance.now(); while (performance.now()-t0 < budget) { await fn(); n++; } return n/((performance.now()-t0)/1000); };
+            const rSha = await rate(() => crypto.subtle.digest('SHA-256', enc.encode('guess')), 400);
+            const rLow = await rate(() => pbkdf2('guess', salt, iters), 400);
+            const rGood = await rate(() => pbkdf2('guess', salt, 600000), 1500);
+            const f = x => x.toLocaleString(undefined,{maximumFractionDigits:1}).padStart(12);
+            return `Guesses per second in THIS browser (WebCrypto):\n  SHA-256 once            : ${f(rSha)}\n  PBKDF2, ${String(iters).padStart(5)} iters    : ${f(rLow)}\n  PBKDF2, 600,000 iters   : ${f(rGood)}\n\nA login needs ONE hash, so users barely notice. An attacker needs billions.\n(Browser overhead shrinks the gap; native crackers make SHA-256 far faster still.)`;
+        }
+    },
+    {
+        key:'E', title:'Case E - The Secret Next Door', kind:'Incident summary + leaked tables',
+        story:['A company HMACs every password with a secret "pepper" before hashing. The whole database was dumped in a breach.',
+               'Their press release: <i>"Passwords are protected by a secret key, so the leaked hashes are useless."</i>',
+               'Two of the tables in the dump are shown in the evidence.'],
+        code:`TABLE users           (username, salt, pw_hash)
+TABLE app_settings    (name, value)
+   ('session_timeout', '3600')
+   ('password_pepper', '${pepper}')
+   ('theme',           'dark')`,
+        flawQ:'Is the press release right?',
+        flaw:[['No. The pepper sits in the same database that leaked, so the attacker has it and can compute HMAC(pepper, guess) exactly like the server; it adds no protection',1],
+              ['Yes. HMAC can\'t be reversed, so the hashes are safe regardless of where the key is',0],
+              ['Yes, as long as the pepper is at least 128 bits',0],
+              ['No, because peppers never help; only salts do',0]],
+        prop:4,
+        fix:[['Keep the pepper outside the database (app secret / environment, key vault, or HSM), apply it with HMAC on top of a proper salted, slow hash, and plan for key rotation',1],
+             ['Encrypt the app_settings table with a key stored in the users table',0],
+             ['Replace the pepper with a longer one in the same table',0],
+             ['Store the pepper in a different column of the users table',0]],
+        keywords:[['separate','outside','vault','hsm','environment','config','not in the database','different server','kms']],
+        hints:['Search the dump for the word "pepper".',
+               'A pepper is a SECRET. What does an attacker who has the whole database also have?'],
+        takeaway:'A pepper is a key, and a key stored with the data it protects is not secret. Its value comes entirely from living somewhere the database breach can\'t reach.',
+        demo: async () => {
+            const salt = randHex(8), pw = 'letmein';
+            const stored = await sha256(salt + await hmacHex(pepper, pw));
+            const wrong = await sha256(salt + await hmacHex('unknown', pw));
+            return `Server stores: salt=${salt}  pw_hash=${stored.slice(0,24)}...\n\nAttacker WITHOUT the pepper tries 'letmein':\n  ${wrong.slice(0,24)}...  match=${wrong===stored}\nAttacker WITH the pepper (from app_settings) tries 'letmein':\n  ${stored.slice(0,24)}...  match=true\n\nSame leak, opposite outcome. Only the pepper's location changed.`;
+        }
+    }];
+}
+
+// ---------------------------------------------------------------- state
+const LET = 'abcde';
+const CASES = buildCases().map(c => {
+    const f = shuffle(c.flaw), x = shuffle(c.fix), po = shuffl([0,1,2,3,4]);
+    return {...c, flawOpts:f.map(o=>o[0]), flawAns:f.findIndex(o=>o[1]), fixOpts:x.map(o=>o[0]), fixAns:x.findIndex(o=>o[1]), propOpts:po.map(i=>PROPERTIES[i]), propAns:po.indexOf(c.prop)};
+});
+const S = CASES.map(() => ({step:0, pts:0, hints:0, firstTry:[true,true,true], wrote:'', done:false}));
+let cur = 0;
+
+function score() { return S.reduce((a,s) => a + s.pts - s.hints, 0); }
+
+// ---------------------------------------------------------------- render
+function renderTabs() {
+    document.getElementById('case-tabs').innerHTML = CASES.map((c,i) => {
+        const active = i===cur, done = S[i].done;
+        const cls = active ? 'bg-cyber-cyan text-slate-950 shadow-lg' : 'text-cyber-muted hover:text-white';
+        return `<button onclick="go(${i})" class="px-3 py-1.5 rounded-lg text-xs font-mono font-semibold transition-all ${cls}">
+            ${done ? '<i class="fa-solid fa-check mr-1"></i>' : ''}CASE ${c.key}</button>`;
+    }).join('');
+    document.getElementById('score').innerText = score();
+}
+
+function renderGlossary() {
+    document.getElementById('glossary').innerHTML = Object.entries(GLOSSARY).map(([t,d]) =>
+        `<details class="text-xs"><summary class="cursor-pointer font-mono text-cyan-300 hover:text-cyan-200">${t}</summary><p class="text-cyber-muted mt-1 mb-2 leading-relaxed">${esc(d)}</p></details>`).join('');
+}
+
+function optionList(qid, opts, state, correct) {
+    return opts.map((o,i) => `<button ${state.locked ? 'disabled' : ''} onclick="answer('${qid}',${i})"
+        class="opt w-full text-left p-3 rounded-lg border border-cyber-border bg-slate-900/50 text-xs text-slate-200 flex gap-3 ${state.locked && i===correct ? 'right' : ''} ${state.wrong?.includes(i) ? 'wrong' : ''}">
+        <span class="font-mono text-cyber-cyan">${LET[i]})</span><span>${esc(o)}</span></button>`).join('');
+}
+
+function card(n, title, body, active) {
+    return `<div class="bg-cyber-card border ${active ? 'border-cyber-cyan' : 'border-cyber-border'} rounded-xl p-5 shadow-xl">
+        <h3 class="font-mono font-bold text-xs uppercase tracking-wide text-white mb-3"><span class="text-cyber-cyan mr-2">${n}</span>${title}</h3>
+        <div class="space-y-2">${body}</div></div>`;
+}
+
+let qstate = {};
+async function render() {
+    const c = CASES[cur], s = S[cur];
+    renderTabs();
+    document.getElementById('case-title').innerText = c.title;
+    document.getElementById('case-kind').innerText = c.kind;
+    document.getElementById('case-story').innerHTML = c.story.map(l => `<p>${l}</p>`).join('');
+    document.getElementById('case-code').textContent = c.code;
+    const hb = document.getElementById('hint-box');
+    hb.classList.toggle('hidden', s.hints === 0);
+    hb.innerHTML = c.hints.slice(0, s.hints).map((h,i) => `<p><b>Hint ${i+1}:</b> ${esc(h)}</p>`).join('');
+    document.getElementById('demo-box').classList.add('hidden');
+
+    const tbl = document.getElementById('case-table');
+    if (c.table) {
+        const rows = await c.table();
+        tbl.innerHTML = `<table class="w-full text-[11px] font-mono"><thead><tr class="text-cyber-muted text-left"><th class="pr-3">USER</th><th class="pr-3">SALT</th><th>STORED HASH (SHA-256)</th></tr></thead><tbody>
+            ${rows.map(r => `<tr><td class="pr-3 text-slate-200">${r[0]}</td><td class="pr-3 text-amber-300">${r[1]}</td><td class="text-slate-400 break-all">${r[2]}</td></tr>`).join('')}</tbody></table>`;
+    } else tbl.innerHTML = '';
+
+    const q = qstate[cur] ||= {flaw:{wrong:[]}, prop:{wrong:[]}, fix:{wrong:[]}};
+    q.flaw.locked = s.step > 0; q.prop.locked = s.step > 1; q.fix.locked = s.step > 2;
+    let html = card('1', 'Flaw: ' + esc(c.flawQ), optionList('flaw', c.flawOpts, q.flaw, c.flawAns), s.step===0);
+    if (s.step >= 1) html += card('2', 'Property: which Module 1 property did this break?', optionList('prop', c.propOpts, q.prop, c.propAns), s.step===1);
+    if (s.step >= 2) html += card('3', 'Fix: which change actually fixes it?', optionList('fix', c.fixOpts, q.fix, c.fixAns), s.step===2);
+    if (s.step >= 3) {
+        const body = s.step === 3
+            ? `<textarea id="fix-text" rows="2" class="w-full p-3 rounded-lg bg-slate-950 border border-cyber-border text-xs font-mono text-slate-200 focus:outline-none focus:border-cyber-cyan" placeholder="In one sentence, the fix you'd write in the code review..."></textarea>
+               <button onclick="submitWritten()" class="px-4 py-2 bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-mono font-bold rounded-lg">Submit</button>
+               <p id="fix-msg" class="text-xs text-red-400"></p>`
+            : `<p class="text-xs font-mono text-slate-300">"${esc(s.wrote)}"</p>
+               <p class="text-xs ${s.wroteHit ? 'text-emerald-400' : 'text-amber-300'}">${s.wroteHit ? '<i class="fa-solid fa-check mr-1"></i>Names the key idea (+1)' : 'Saved. Compare it with the model fix below; it may be missing the key idea.'}</p>`;
+        html += card('4', 'Explain: write the fix in your own words', body, s.step===3);
+    }
+    if (s.done) {
+        html += `<div class="bg-emerald-950/40 border border-emerald-700 rounded-xl p-5 text-xs space-y-2">
+            <p><b class="text-emerald-300 font-mono">MODEL FIX:</b> <span class="text-slate-200">${esc(c.fixOpts[c.fixAns])}</span></p>
+            <p><b class="text-emerald-300 font-mono">TAKEAWAY:</b> <span class="text-slate-200">${esc(c.takeaway)}</span></p>
+            <p class="text-emerald-400 font-mono">Case score: ${s.pts}/10${s.hints ? ` (hints: -${s.hints})` : ''}</p>
+            ${cur < CASES.length-1 ? `<button onclick="go(${cur+1})" class="mt-2 px-4 py-2 bg-emerald-600 hover:bg-emerald-500 text-white font-mono font-bold rounded-lg">Next case <i class="fa-solid fa-arrow-right ml-1"></i></button>` : ''}
+        </div>`;
+    }
+    document.getElementById('questions').innerHTML = html;
+    renderDebug();
+}
+
+// ---------------------------------------------------------------- actions
+function go(i) { cur = i; render(); window.scrollTo({top:0, behavior:'smooth'}); }
+
+function answer(qid, i) {
+    const c = CASES[cur], s = S[cur], q = qstate[cur][qid];
+    const idx = {flaw:0, prop:1, fix:2}[qid];
+    const correct = {flaw:c.flawAns, prop:c.propAns, fix:c.fixAns}[qid];
+    if (i === correct) {
+        if (s.firstTry[idx]) s.pts += 3;
+        s.step = idx + 1;
+    } else {
+        s.firstTry[idx] = false;
+        if (!q.wrong.includes(i)) q.wrong.push(i);
+    }
+    render();
+}
+
+function submitWritten() {
+    const c = CASES[cur], s = S[cur];
+    const txt = document.getElementById('fix-text').value.trim();
+    if (txt.split(/\s+/).length < 4) { document.getElementById('fix-msg').innerText = 'Give it a full sentence (at least a few words).'; return; }
+    const low = txt.toLowerCase();
+    s.wroteHit = c.keywords.every(g => g.some(k => low.includes(k)));
+    if (s.wroteHit) s.pts += 1;
+    s.wrote = txt; s.step = 4; s.done = true;
+    render();
+    if (S.every(x => x.done)) finish();
+}
+
+function showHint() {
+    const c = CASES[cur], s = S[cur];
+    if (s.hints < c.hints.length) { s.hints++; render(); }
+}
+
+async function runDemo() {
+    const box = document.getElementById('demo-box');
+    box.classList.remove('hidden');
+    box.textContent = 'Running...';
+    box.textContent = await CASES[cur].demo();
+}
+
+function finish() {
+    document.getElementById('final-score').innerText = score();
+    document.getElementById('summary').innerHTML = CASES.map(c =>
+        `<div class="flex justify-between gap-3"><span class="text-slate-200">${esc(c.title.split(' - ')[1])}</span><span class="text-cyber-cyan text-right">${esc(PROPERTIES[c.prop].split(':')[0])}</span></div>`).join('');
+    document.getElementById('done').classList.remove('hidden');
+}
+
+// ---------------------------------------------------------------- instructor
+function toggleDebug() { document.getElementById('debug').classList.toggle('hidden'); renderDebug(); }
+function renderDebug() {
+    document.getElementById('debug-body').innerHTML = CASES.map(c =>
+        `<div class="border-b border-slate-700 pb-2"><b class="text-white">${esc(c.title)}</b><br>flaw=${LET[c.flawAns]} &nbsp; property=${LET[c.propAns]} &nbsp; fix=${LET[c.fixAns]}<br><span class="text-cyber-muted">${esc(PROPERTIES[c.prop])}</span></div>`).join('');
+}
+function autoSolve() {
+    const c = CASES[cur], s = S[cur];
+    Object.assign(s, {step:4, done:true, pts:10, wrote:'[auto-solved]', wroteHit:true});
+    render();
+    if (S.every(x => x.done)) finish();
+}
+
+renderGlossary();
+render();
+</script>
+</body>
+</html>

@@ -7,8 +7,8 @@ ECE576 Hashing Game
 ### Testing Individual Game Modules
 
 1. Open **Python IDLE** on your computer.
-2. Open the Python file (`Final_Game.py`)
-4. Run the program by selecting **Run → Run Module (F5)**.
+2. Open the Python file (`Final_Game.py`), NOTE Module 2 can be run from the provided HTML as well. 
+4. Run the program by selecting **Run → Run Module (F5)**. 
 5. Each game module can be opened and executed separately.
 
 
@@ -91,6 +91,7 @@ ECE576 Hashing Game
 
 ## Module 2: Password-Hashing Misuse (Diagnosis Follow-ups)
 
+Module 2 may also be ran using the HTML provided
 After module 1, students switch from attacker to reviewer. Each of the five cases is a short code snippet or incident summary where a "secure" building block is used the wrong way. For every case students:
 
 1. **Flaw**: pick what actually went wrong.

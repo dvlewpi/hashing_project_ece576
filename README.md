@@ -12,7 +12,7 @@ ECE576 Hashing Game
 5. Each game module can be opened and executed separately.
 
 
-## Level 1: Plaintext & Base64
+## Module 1 - Level 1: Plaintext & Base64
 
 - Inspect the leaked database to find passwords stored in readable plaintext or Base64 encoding.
 - Uncover plaintext passwords using a dictionary search (`search <word>`) to check the wordlist, or manually decode credentials using `decode <string>` to convert Base64 into readable text.
@@ -30,7 +30,7 @@ ECE576 Hashing Game
 
 ---
 
-## Level 2: Unsalted Fast Hashes & Rainbow Tables
+## Module 1 -  Level 2: Unsalted Fast Hashes & Rainbow Tables
 
 - Inspect the database to find passwords hashed using MD5, SHA-1, SHA-256, or SHA3-256.
 - Uncover passwords by matching hashes against a precomputed rainbow lookup table, or use active hashing (`hash <algo> <word>`) to manually generate and compare hashes.
@@ -48,7 +48,7 @@ ECE576 Hashing Game
 
 ---
 
-## Level 3: Salted Fast Hashes & Contextual Clues
+## Module 1 -  Level 3: Salted Fast Hashes & Contextual Clues
 
 - Inspect the database to see that each user's password has a random 4-character salt prepended before hashing.
 - Notice that users sharing identical passwords and hashing algorithms now have completely different hashes, demonstrating how salts prevent equality leaks.
@@ -66,7 +66,7 @@ ECE576 Hashing Game
 - `quit` - Exit the level.
 
 ---
-## Level 4: Slow Password Hashing (scrypt, PBKDF2, bcrypt & Argon2id)
+## Module 1 -  Level 4: Slow Password Hashing (scrypt, PBKDF2, bcrypt & Argon2id)
 
 - Inspect the leaked database to see each user's unique salt paired with both **scrypt** and **PBKDF2-SHA256** hashes, along with clues indicating weak vs. strong passwords.
 - Run `attack <username>` to launch a live dictionary attack against both `scrypt` and `PBKDF2`, with options to tune cost parameters (`N`, `p`, and `iterations`) and compare live results side by side against Level 3's fast SHA-256 and theoretical **bcrypt** and **Argon2id** estimates.
@@ -115,3 +115,17 @@ After module 1, students switch from attacker to reviewer. Each of the five case
 - `define <term>` / `terms` - Glossary.
 - `help` - Display instructions.
 - `quit` - Exit the module.
+  
+---
+- ## Troubleshooting: Running Scripts Individually
+
+Make sure all `.py` files are saved in the **same folder** before running the combined launcher script (`play_module1.py`). 
+
+If the combined launcher fails to run or encounters an import error, you can open and run each module or level individually in Python IDLE (press `F5`) or from your terminal:
+
+- `ece576_level1.py` — Module 1, Level 1
+- `ece576_level2.py` — Module 1, Level 2 (Unsalted Hashes & Rainbow Table)
+- `ece576_level3.py` — Module 1, Level 3 (Salted Fast Hashes)
+- `ece576_level4.py` — Module 1, Level 4 (Slow Password Hashing)
+- `ece576_module2.py` — Module 2
+---

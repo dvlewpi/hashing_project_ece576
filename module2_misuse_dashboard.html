@@ -336,7 +336,7 @@ TABLE app_settings    (name, value)
 // ---------------------------------------------------------------- state
 const LET = 'abcde';
 const CASES = buildCases().map(c => {
-    const f = shuffle(c.flaw), x = shuffle(c.fix), po = shuffl([0,1,2,3,4]);
+    const f = shuffle(c.flaw), x = shuffle(c.fix), po = shuffle([0,1,2,3,4]);
     return {...c, flawOpts:f.map(o=>o[0]), flawAns:f.findIndex(o=>o[1]), fixOpts:x.map(o=>o[0]), fixAns:x.findIndex(o=>o[1]), propOpts:po.map(i=>PROPERTIES[i]), propAns:po.indexOf(c.prop)};
 });
 const S = CASES.map(() => ({step:0, pts:0, hints:0, firstTry:[true,true,true], wrote:'', done:false}));

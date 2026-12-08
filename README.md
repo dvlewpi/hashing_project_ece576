@@ -119,7 +119,7 @@ After module 1, students switch from attacker to reviewer. Each of the five case
 ---
 - ## Troubleshooting: Running Scripts Individually
 
-Make sure all `.py` files are saved in the **same folder** before running the combined launcher script (`play_module1.py`). 
+Make sure all `.py` files are saved in the **same folder** before running the combined launcher script (`Final_Game.py`). 
 
 If the combined launcher fails to run or encounters an import error, you can open and run each module or level individually in Python IDLE (press `F5`) or from your terminal:
 

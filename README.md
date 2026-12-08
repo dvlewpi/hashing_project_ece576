@@ -7,16 +7,9 @@ ECE576 Hashing Game
 ### Testing Individual Game Modules
 
 1. Open **Python IDLE** on your computer.
-2. Open the Python file (`.py`) for the game module you want to test.
-3. Run the program by selecting **Run → Run Module (F5)**.
-4. Each game module can be opened and executed separately to test its individual functionality.
-5. Repeat these steps for each game module you want to test.
-
-### Dashboard
-
-- The dashboard is a simple HTML page.
-- Open the dashboard's `.html` file in a web browser to view it.
-- No Python execution is required to launch the dashboard.
+2. Open the Python file (`Final_Game.py`)
+4. Run the program by selecting **Run → Run Module (F5)**.
+5. Each game module can be opened and executed separately.
 
 
 ## Level 1: Plaintext & Base64
@@ -73,10 +66,30 @@ ECE576 Hashing Game
 - `quit` - Exit the level.
 
 ---
+## Level 4: Slow Password Hashing (scrypt, PBKDF2, bcrypt & Argon2id)
+
+- Inspect the leaked database to see each user's unique salt paired with both **scrypt** and **PBKDF2-SHA256** hashes, along with clues indicating weak vs. strong passwords.
+- Run `attack <username>` to launch a live dictionary attack against both `scrypt` and `PBKDF2`, with options to tune cost parameters (`N`, `p`, and `iterations`) and compare live results side by side against Level 3's fast SHA-256 and theoretical **bcrypt** and **Argon2id** estimates.
+- Run `benchmark` to measure your CPU's hashing speed, calculate the slowdown factor over SHA-256, and view theoretical CPU vs. GPU crack times for a 10M-word dictionary.
+- Experiment with `compare <size>` (e.g., `compare 100M` or `compare 1B`) to see how slow hashing scales against larger offline wordlists.
+- Submit at least **1 recovered weak password** via `username:password`, run `benchmark`, and type `report` to record your measured slowdown factor and brief explanation to complete the level.
+
+**Available Commands:**
+- `attack <username>` - Run a live `scrypt` and `PBKDF2` dictionary attack with optional cost-factor tuning (plus theoretical `bcrypt` and `Argon2id` comparisons).
+- `benchmark` - Run a live 3-way speed benchmark (`SHA-256` vs. `PBKDF2` vs. `scrypt`) and display the theoretical CPU/GPU comparison table.
+- `compare <size>` - Estimate theoretical crack times across all 5 algorithms for a custom dictionary size (e.g., `compare 10M`, `compare 1B`).
+- `hash <salt> <word>` - Compute and time both `scrypt` and `PBKDF2` hashes side by side.
+- `username:password` - Submit a recovered password to compromise an account.
+- `report` - Submit your measured slowdown factor and explanation to finish the level.
+- `info` - Display the slow hashing and cost-factor concept briefing.
+- `db` - Inspect the leaked database.
+- `words` - View the 12-word candidate wordlist.
+- `help` - Display available commands.
+- `quit` - Exit the level.
+  
+---
 
 ## Module 2: Password-Hashing Misuse (Diagnosis Follow-ups)
-
-Run `ece576_module2.py` (same IDLE steps), or open `module2_misuse_dashboard.html` in a browser.
 
 After module 1, students switch from attacker to reviewer. Each of the five cases is a short code snippet or incident summary where a "secure" building block is used the wrong way. For every case students:
 

@@ -116,9 +116,19 @@ def run_level_1():
     # Safely write answer key without crashing if folder is read-only
     try:
         with open("answer_key_level1.txt", "w", encoding="utf-8") as f:
-            f.write("=== LEVEL 1 INSTRUCTOR ANSWER KEY ===\n")
+            f.write("=== LEVEL 1 INSTRUCTOR ANSWER KEY ===\n\n")
+            f.write(f"{'USER':<10} | {'PASSWORD':<14} | {'STORAGE':<10} | {'SUBMISSION':<22} | STORED VALUE\n")
+            f.write("-" * 85 + "\n")
             for u in users:
-                f.write(f"User: {u:<8} | Password: {targets[u]:<12} | Storage: {db_data[u]['type']}\n")
+                pwd = targets[u]
+                storage_type = db_data[u]['type']
+                stored_val = db_data[u]['stored_value']
+                submission = f"{u}:{pwd}"
+                f.write(f"{u:<10} | {pwd:<14} | {storage_type:<10} | {submission:<22} | {stored_val}\n")
+
+            f.write("\n=== QUICK COPY-PASTE SUBMISSIONS ===\n")
+            for u in users:
+                f.write(f"{u}:{targets[u]}\n")
     except Exception as e:
         print(f"[!] Note: Could not save local answer key ({e})")
 
